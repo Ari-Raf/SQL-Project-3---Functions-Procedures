@@ -1,0 +1,150 @@
+use master;
+GO
+Alter database Project3  set single_user with rollback immediate;
+GO
+DROP Database Project3;
+GO 
+
+CREATE DATABASE Project3;
+GO
+
+USE Project3;
+GO
+
+-- 26fall Initial Project3 Database script - ADD your solution to the END of this script for all the requirements of Project 3
+--  
+--   NOTE : As SHOWN IN Class, it is ALWAYS a GREAT idea to review/understand the CURRENT DATABASE (ie. THIS code/structure .. )
+--          BEFORE starting a project/assignment/work on a solution..   Notice the Identity fields, the Relationship between
+--          Employees and Departments and Employees and Projects.. (what does this mean IF you are a new Employee being ADDED into a NEW Department?? ) ..
+
+
+CREATE TABLE dbo.Departments (
+    DepartmentID     INT IDENTITY PRIMARY KEY,
+    DepartmentName   NVARCHAR(50),
+    DepartmentDesc   NVARCHAR(100) NOT NULL CONSTRAINT DF_DFDeptDesc DEFAULT 'Actual Dept. Desc to be determined'
+);
+
+CREATE TABLE dbo.Employees (
+    EmployeeID        INT IDENTITY PRIMARY KEY,
+    DepartmentID      INT CONSTRAINT FK_Employee_Department FOREIGN KEY REFERENCES dbo.Departments ( DepartmentID ),
+    ManagerEmployeeID INT CONSTRAINT FK_Employee_Manager FOREIGN KEY REFERENCES dbo.Employees ( EmployeeID ),
+    FirstName         NVARCHAR(50),
+    LastName          NVARCHAR(50),
+    Salary            MONEY CONSTRAINT CK_EmployeeSalary CHECK ( Salary >= 0 ),
+    CommissionBonus   MONEY CONSTRAINT CK_EmployeeCommission CHECK ( CommissionBonus >= 0 ),
+    FileFolder        NVARCHAR(256) CONSTRAINT DF_FileFolder DEFAULT 'ToBeCreated'
+);
+
+CREATE TABLE dbo.Projects (
+    ProjectID                INT IDENTITY PRIMARY KEY,
+    ProjectName              NVARCHAR(50),
+    ProjectEstimatedCost     MONEY CONSTRAINT CK_ProjectEstimatedCost CHECK ( ProjectEstimatedCost >= 0 ),
+    ProjectActualCostToDate  MONEY CONSTRAINT CK_ProjectActualCost    CHECK ( ProjectActualCostToDate >= 0 ),
+    ProjectDesc              NVARCHAR(100) NOT NULL CONSTRAINT DF_ProjectDesc DEFAULT 'Actual Project Desc to be determined'
+);
+
+CREATE TABLE dbo.ProjectsEmployees (
+    ProjectEmployeeID    INT IDENTITY PRIMARY KEY,
+    EmployeeID           INT CONSTRAINT FK_Project_Employee_Employee FOREIGN KEY REFERENCES dbo.Employees ( EmployeeID ),
+    ProjectID            INT CONSTRAINT FK_Project_Employee_Project FOREIGN KEY REFERENCES dbo.Projects ( ProjectID ),
+    ProjectRole          NVARCHAR(50),
+    MonthlyProjRate      MONEY CONSTRAINT CK_MonthlyProjRate CHECK ( MonthlyProjRate >= 0 )
+);
+GO
+INSERT INTO dbo.Departments ( DepartmentName, DepartmentDesc )
+VALUES ( 'Management', 'Executive Management' ),
+       ( 'HR', 'Human Resources' ),
+       ( 'DBAdmin', 'Database Administration'),
+       ( 'Support', 'Product Support' ),
+       ( 'Software', 'Software Sales' ),
+       ( 'Marketing', 'Digital Marketing' );
+INSERT INTO dbo.Projects ( ProjectName, ProjectEstimatedCost, ProjectActualCostToDate, ProjectDesc )
+VALUES ( 'Maintenance', 800000, 650000, 'Yearly Regular and ad-hoc system maintenance' ),
+       ( 'HR System', 6000000, 4500000, 'HR System Re-engineering including integration with Workday Purchased Package' ),
+       ( 'Project Phoenix', 8000000, 6500000, 'Enterprise New Product Fulfillment Project'),
+       ( 'IT Infrastructure Cloud Enablement', 3000000, 2500000,  'Moving IT infrastructure from internally built to cloud provider' ),
+       ( 'Chatbot Project', 1500000, 950000, 'Chatbot enablement both internal help desk and external customer facing' );
+GO
+
+SET IDENTITY_INSERT dbo.Employees ON;  -- NOTE This function/stmt must NOT be used in your Stored Procs/Functions solution
+GO
+
+-- Project3 InitialDB Employees and Managers :
+INSERT INTO dbo.Employees ( EmployeeID, DepartmentID, ManagerEmployeeID, FirstName, LastName, Salary, CommissionBonus, FileFolder )
+VALUES ( 1, 4, NULL, 'Sarah', 'Campbell', 80000, NULL,  'SarahCampbell' ),
+       ( 2, 3, 1, 'James', 'Donoghue',    70000, NULL,  'JamesDonoghue'),
+       ( 3, 1, 1, 'Hank', 'Brady',        78000, NULL,  'HankBrady'),
+       ( 4, 2, 1, 'Samantha', 'Jonus',    74000, NULL,  'SamanthaJonus'),
+       ( 5, 3, 4, 'Fred', 'Ludd',         46000, 5000,  'FredLudd'),
+       ( 6, 3, NULL, 'Hanah', 'Grant',    65000, 4000,  'HanahGrant'),
+       ( 7, 3, 4, 'Dhruv', 'Patel',       68000, 2000,  'DhruvPatel'),
+       ( 8, 4, 3, 'Dash', 'Mansfield',    56000, 5000,  'DashMansfield');
+GO
+
+SET IDENTITY_INSERT dbo.Employees OFF;
+GO
+
+SET IDENTITY_INSERT dbo.ProjectsEmployees ON;  -- NOTE This function/stmt must NOT be used in your Stored Procs/Functions solution
+GO
+
+-- Project3 InitialDB Employees and Projects :
+INSERT INTO dbo.ProjectsEmployees ( ProjectEmployeeID, EmployeeID, ProjectID, ProjectRole, MonthlyProjRate)
+VALUES ( 1, 1, 3, 'Project Manager',        10000  ), 
+       ( 2, 2, 3, 'DB Admin',                9000  ),
+       ( 3, 2, 2, 'DB Admin',                9000  ),
+       ( 4, 3, 2, 'Business Analyst',        9000  ),
+       ( 5, 4, 2, 'Lead Programmer',         8000  ),
+       ( 6, 5, 1, 'Programmer Analyst',      8000  ),
+       ( 7, 6, 4, 'DB Admin',                9000  ),
+       ( 8, 7, 4, 'Business Analyst',        8000  ),
+       ( 9, 8, 4, 'Junior Business Analyst', 7000 );
+GO
+
+SET IDENTITY_INSERT dbo.ProjectsEmployees OFF;
+GO
+
+CREATE FUNCTION dbo.GetEmployeeID (
+    -- Parameter datatype and scale match their targets
+    @FirstName NVARCHAR(50),
+    @LastName  NVARCHAR(50) )
+RETURNS INT
+AS
+BEGIN;
+
+
+    DECLARE @ID INT;
+
+    SELECT @ID = EmployeeID
+    FROM dbo.Employees
+    WHERE FirstName = @FirstName
+          AND LastName = @LastName;
+
+    -- Note that it is not necessary to initialize @ID or test for NULL, 
+    -- NULL is the default, so if it is not overwritten by the select statement
+    -- above, NULL will be returned.
+    RETURN @ID;
+END;
+GO
+
+CREATE FUNCTION dbo.GetProjectID (
+    -- Parameter datatype and scale match their targets
+    @ProjectName NVARCHAR(50) )
+RETURNS INT
+AS
+BEGIN;
+
+
+    DECLARE @ID INT;
+
+    SELECT @ID = ProjectID
+    FROM dbo.Projects
+    WHERE ProjectName = @ProjectName;
+
+    -- Note that it is not necessary to initialize @ID or test for NULL, 
+    -- NULL is the default, so if it is not overwritten by the select statement
+    -- above, NULL will be returned.
+    RETURN @ID;
+END;
+GO
+
+/* REQUIREMENT 1*/
